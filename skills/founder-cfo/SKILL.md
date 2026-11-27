@@ -32,7 +32,8 @@ matcha café). It needs:
 | --- | --- |
 | `unit` | what one sale is: a cup, an order, a client-month, a seat |
 | `price` | price per unit before tax |
-| `variable` | the cost of ONE unit: ingredients, packaging, shipping, card fees, per-sale commissions |
+| `variable` | the cost of ONE unit: ingredients, packaging, shipping, per-sale commissions. A cost that is a share of the price (card fees, platform commission, a refund guarantee) goes in as `{"label": "Card fees", "pct": 0.029}` so it moves with the price |
+| `days_per_month` | selling days in a month; defaults to 30, so set it for anything closed some days (about 22 for weekdays only) |
 | `fixed_monthly` | what you pay every month regardless: rent, salaries, software, insurance |
 | `startup` | one-off spend before opening: deposits, build-out, equipment, first inventory, launch ads |
 | `plan_per_day` | the volume once it is up and running |

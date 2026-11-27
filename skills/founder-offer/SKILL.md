@@ -16,7 +16,7 @@ argument-hint: "[what you sell]"
 
 Most businesses sell a product. Good ones sell an offer: the product plus
 everything that makes buying it an easy yes. This skill builds that, using the
-Offers lens in `../founder-board/lenses.md` as the method (a summary of the
+Offers lens in `${CLAUDE_SKILL_DIR}/../founder-board/lenses.md` as the method (a summary of the
 framework in Alex Hormozi's *$100M Offers*; never present it as his words).
 
 ## Step 1: read what is already known
@@ -43,7 +43,9 @@ CFO's numbers). Keep high value, low cost. Stack what is left into:
 - **The core**: the thing itself, described by the outcome, not the ingredients.
 - **Bonuses**: two or three, each killing one specific objection.
 - **The guarantee**: what happens if it does not deliver. Model what it costs at a
-  realistic claim rate with the CFO's tool before promising it.
+  realistic claim rate with the CFO's tool before promising it: a full refund
+  claimed by 5% of buyers is a variable cost of `{"label": "Guarantee", "pct": 0.05}`
+  in `founder/numbers.json`.
 - **Urgency and scarcity**: only if they are true (a launch week, a limited first
   batch). Never fake a countdown or a "only 3 left".
 - **The name**: a clear, specific name for the offer, not the company.
@@ -56,10 +58,31 @@ element of the stack moves which score.
 
 ## Step 5: re-test it
 
-Write the new offer into `founder/pitch.md` (keep the old one as
-`founder/pitch-v1.md`) and run `/founder-consumer --quick` with the same seed.
-Report the buy rate before and after and which objections dropped. If nothing
-moved, say so: the problem may be the market or the price, not the offer.
+Compare like with like: the same 20 buyers, once with the old pitch and once with
+the new one, each in its own folder so neither touches the main panel in
+`founder/panel/`.
+
+1. Copy the current pitch to `founder/pitch-v1.md`, then write the new offer to
+   `founder/pitch-v2.md`.
+2. Deal the same cards twice (same customer file, same `--n 20`, same seed; pick
+   one if the main panel's seed is not to hand):
+
+   ```bash
+   PANEL --dir founder/panel-offer-v1 init --customer founder/customer.json --pitch founder/pitch-v1.md --n 20 --seed 7
+   PANEL --dir founder/panel-offer-v2 init --customer founder/customer.json --pitch founder/pitch-v2.md --n 20 --seed 7
+   ```
+
+   `PANEL` is `python3 <founder-consumer's folder>/panel.py` (the folder next to
+   this one: `${CLAUDE_SKILL_DIR}/../founder-consumer/panel.py`). Run the buyers for
+   each folder exactly as founder-consumer's step 3 does, with `--dir` on every
+   command, then `tally` both.
+3. Report the buy rate before and after and which objections dropped. With 20
+   buyers, a change under about 15 to 20 points is noise; say so rather than
+   claim a win. If nothing moved, say that too: the problem may be the market or
+   the price, not the offer.
+4. Only if the new offer wins, copy `founder/pitch-v2.md` over `founder/pitch.md`.
+   The plan will then ask for a fresh main panel, because the one in
+   `founder/panel/` tested the old pitch.
 
 ## Rules
 

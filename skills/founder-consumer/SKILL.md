@@ -62,7 +62,9 @@ PANEL init --customer founder/customer.json --pitch founder/pitch.md --n 100
 PANEL prompts
 ```
 
-`init` deals the persona cards (same seed, same cards; the seed is recorded).
+`init` deals the persona cards (same seed, same cards; the seed is recorded). If
+an earlier panel is in the folder, `init` moves it to `founder/panel/archive/<n>/`
+first, so no old answer is ever counted against the new cards.
 `prompts` writes one brief per buyer and lists them in waves of 10. For each wave,
 send ONE message with one Agent tool call per buyer in that wave (the Agent tool
 is called Task in older Claude Code versions):
@@ -83,7 +85,9 @@ PANEL tally
 If a buyer printed its JSON in its reply instead of writing the file (it happens),
 file its own reply with `PANEL save <id>` and the reply on stdin; `save` refuses
 anything that is not a valid answer. A buyer that fails twice is left out and
-counted in the results. Never write an answer for a buyer yourself.
+counted in the results. Never write an answer for a buyer yourself. `check` also
+refuses answers whose four prices are not numbers in order, a no that claims
+first-month purchases, and answers that try to change the buyer's card.
 
 Before a 100-buyer run, tell the user it is 100 sub-agent calls and suggest
 `--quick` (20 buyers) for a first look. Sub-agents write one file each into
