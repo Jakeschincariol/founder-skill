@@ -16,6 +16,13 @@ Launching is a project with a date. This skill turns everything else in the pack
 into a dated plan, and starts with the cheapest way to find out if real people
 will pay before the big money goes out.
 
+What the user typed after `/founder-launch`: `$ARGUMENTS`. If it is a date, use it
+as the target launch day.
+
+Step 1 is worth running early, right after `/founder-consumer` or
+`/founder-offer`, before brand and ops spend anything. The rest needs the other
+skills' files.
+
 ## Step 1: test before you spend
 
 Pick the cheapest real test that fits the business, and run it before signing the
@@ -29,7 +36,12 @@ big costs in `founder/numbers.json`:
 | subscription | a founding-member offer, paid up front |
 
 Write the success line before running it (for example: 50 pre-orders in two weeks
-at $6.50), and compare the result with the panel's buy rate. If real buyers fall
+at $6.50), and count how many people saw the offer (footfall past the stall, visits
+to the page), so the result is a real conversion rate you can compare with the
+panel's buy rate. A count with no denominator cannot be compared.
+
+Taking money before opening is a promise: give a clear refund policy and date, and
+do not sell food or a service before the licences and permits for it are in place. If real buyers fall
 well short of the panel, trust the real buyers and go back to `/founder-offer` or
 `/founder-pricing`.
 
@@ -42,7 +54,8 @@ task with an owner and a deadline:
 - Legal and money: registration, bank account, permits from `founder/ops.md`.
 - Build: fit-out or website, suppliers ordered by their lead times.
 - Brand: sign, packaging, profiles from `founder/brand.md`.
-- Marketing: the calendar in `founder/marketing.md` from launch minus 14 days.
+- Marketing: the calendar in `founder/marketing.md` from launch minus 14 days (put
+  real dates on its L-14... days now).
 - Team: hiring and training on the SOPs.
 - A soft open or friends-and-family day before the public launch.
 
@@ -56,7 +69,9 @@ opening offer, what to do if something breaks (from the risk register).
 ## Step 4: the first 30 days
 
 The weekly numbers to track (from the CFO: units a day against break-even; from
-marketing: the channel numbers), the level that triggers a change, and a review on
+marketing: the channel numbers), the level that triggers a change, set from
+the numbers, not round guesses (for example: below the break-even per day, or
+below the month-1 ramp in `founder/numbers.json`), and a review on
 days 7, 14 and 30 with the questions to answer.
 
 ## Output

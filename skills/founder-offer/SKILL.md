@@ -19,6 +19,9 @@ everything that makes buying it an easy yes. This skill builds that, using the
 Offers lens in `${CLAUDE_SKILL_DIR}/../founder-board/lenses.md` as the method (a summary of the
 framework in Alex Hormozi's *$100M Offers*; never present it as his words).
 
+What the user typed after `/founder-offer`: `$ARGUMENTS`. If it describes what is
+sold, use it where `founder/pitch.md` is missing.
+
 ## Step 1: read what is already known
 
 - `founder/idea.md` and `founder/pitch.md`: what is sold today.
@@ -88,8 +91,9 @@ the new one, each in its own folder so neither touches the main panel in
 
 - Every promise must be deliverable and affordable; check costs with the CFO.
 - No fake reviews, testimonials, scarcity, discounts or "as seen on".
+- No health claims in the offer or its name, even to answer a health objection.
 - Follow the advertising and consumer-protection rules of the user's market for
-  guarantees and claims (health claims especially). Not legal advice.
+  guarantees and claims. Not legal advice.
 
 ## Output
 

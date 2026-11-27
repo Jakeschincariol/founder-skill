@@ -2,7 +2,7 @@
 name: founder-consumer
 description: >-
   The consumer panel. Spins up a swarm of buyer sub-agents (default 100, --quick
-  for 20) trained on the user's target customer, each with a different income,
+  for 20) built from the user's target customer, each with a different income,
   age, buying behaviour and objection, shows every one the same pitch, and runs
   the business through 100 buyer scenarios to see who buys, who doesn't, and why.
   Tallies the answers into buy rates by segment, the reasons people pass in their
@@ -18,7 +18,8 @@ The craziest part of the pack. Instead of guessing whether people will buy, you
 ask a hundred of them, each one a sub-agent playing a specific buyer drawn from
 your target customer. You are the moderator. You never answer for a buyer.
 
-What the user typed after `/founder-consumer`: `$ARGUMENTS`
+What the user typed after `/founder-consumer`: `$ARGUMENTS`. `--quick` means
+`--n 20` (`panel.py` has no `--quick` flag); pass `--n` and `--seed` through.
 
 ## The tool
 
@@ -52,8 +53,13 @@ panel wrong.
 ## Step 2: the pitch
 
 Write `founder/pitch.md`: what a buyer would actually see. The product, the price,
-where and how to get it, any opening offer. Three to six plain lines, no
-superlatives, nothing the business cannot deliver. Every buyer sees exactly this.
+where and how to get it. Three to six plain lines, no superlatives, nothing the
+business cannot deliver. Every buyer sees exactly this.
+
+Show one price: the regular one. An opening offer ("first week $4.95") makes
+buyers judge the discount, and it skews both the buy rate and the four price
+answers that `/founder-pricing` reads. To test an opening offer, run it as a
+separate pitch in its own folder (`--dir founder/panel-opening`) on the same seed.
 
 ## Step 3: deal and run
 
@@ -72,6 +78,8 @@ is called Task in older Claude Code versions):
 - `subagent_type`: `general-purpose`
 - `description`: `panel <id>`
 - `prompt`: `Read <brief path> and follow it exactly. It is your whole brief.`
+- `model` (optional): 100 calls add up. A smaller, cheaper model is fine for
+  buyers if the user wants to save; say which you used.
 
 Wait for the whole wave before the next one. Claude Code runs about 10 tool calls
 at once by default, so 100 buyers is 10 waves. After the last wave:
@@ -101,8 +109,11 @@ file, so suggest accept-edits mode (Shift+Tab) for the run.
 1. The headline: "40 buy · 60 pass" and the buy rate.
 2. Who buys and who doesn't: the segment and behaviour rows that differ most.
 3. Why they pass: the top three reasons with one quote each, as written.
-4. What would flip a no: the most repeated answers.
-5. One sentence on what to change before spending money, and which skill does it
+4. What would flip a no: group the answers listed in `results.md` (the tool
+   lists them; it does not count them) and give the most repeated.
+5. The table "By the doubt each buyer was handed": if the buy rate swings a lot
+   by the dealt doubt, the passes partly echo the doubts we handed out; say so.
+6. One sentence on what to change before spending money, and which skill does it
    (pricing, offer, marketing).
 
 ## Honest limits, say them once

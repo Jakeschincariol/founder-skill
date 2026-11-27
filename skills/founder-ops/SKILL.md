@@ -17,6 +17,9 @@ A plan that works on paper fails at 7am on a Monday. This skill makes sure the
 first day, week and month can actually be run, and that the CFO's numbers include
 what running it really costs.
 
+What the user typed after `/founder-ops`: `$ARGUMENTS`. Use it as the city or
+country for suppliers, wages and permits; if blank, take it from `founder/idea.md`.
+
 ## Step 1: what the business has to do every day
 
 From `founder/idea.md`, `founder/offer.md` and `founder/numbers.json`, write the
@@ -28,16 +31,21 @@ pack, ship, returns, support). Mark which steps a customer sees.
 
 For every input in the CFO's variable costs and every piece of equipment: two or
 three real suppliers the user can contact, their public prices or how to get a
-quote, minimum orders, lead times and payment terms. Link the sources. Where only
-a quote will tell, say so and add it to the open questions. If a real price
-differs from `founder/numbers.json`, update it and say the CFO should re-run.
+quote, minimum orders, lead times and payment terms. Link the sources, and only use pages
+you opened in this session, never prices from memory. Where only a quote will
+tell, say so and add it to the open questions. If a real price differs from
+`founder/numbers.json`, update it, record the old value, the new value and the
+link in `founder/cfo-sources.md`, and say the CFO should re-run.
 
 ## Step 3: people
 
 Who does what, when: a weekly rota for the planned volume and for the slow first
 month. The roles, the hours, and the wage assumption (from the user, or a public
 source for the local minimum and typical pay, linked). Payroll costs beyond wages
-vary by country; flag them for the accountant.
+vary by country (in Canada, for example, the employer's CPP and EI contributions
+and provincial workplace insurance such as WSIB in Ontario); name them and flag
+them for the accountant. The CFO's tool takes one monthly fixed cost for all of
+year 1, so if the slow-month rota costs less, say what the model overstates.
 
 ## Step 4: routines (SOPs)
 
