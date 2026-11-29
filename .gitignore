@@ -3,3 +3,5 @@ __pycache__/
 *.pyc
 .venv/
 *.tmp
+.pytest_cache/
+founder/

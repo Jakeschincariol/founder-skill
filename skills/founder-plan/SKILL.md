@@ -17,7 +17,8 @@ argument-hint: "[--min-buy-rate 0.25]"
 The last step. One document a founder can act on, or hand to a partner or a
 lender, built only from what the pack found.
 
-Tool in this folder:
+Tool in this folder (if `${CLAUDE_SKILL_DIR}` is not expanded, use the base
+directory Claude Code printed for this skill):
 
 ```bash
 python3 "${CLAUDE_SKILL_DIR}/compile.py" --dir founder
@@ -35,9 +36,15 @@ prints the verdict and each check. The checks, all computed:
 2. Year 1 makes an operating profit.
 3. The break-even fits inside capacity, if a capacity was given.
 4. Enough simulated buyers buy (`founder/panel/results.json`; default bar 25%,
-   change it with `--min-buy-rate` and say why).
+   change it with `--min-buy-rate` and say why; `$ARGUMENTS` may carry it).
 
-If there are no numbers, the verdict is Incomplete: offer to run `/founder-cfo`.
+Any failing check makes the verdict Not yet. Otherwise it is Incomplete until
+there are numbers and a buyer panel that counts: at least 20 answers, run on the
+pitch that is in `founder/pitch.md` now. The CFO's red flags are listed under the
+verdict; they do not change it, but the summary must mention them.
+
+If the verdict is Incomplete, say exactly what is missing (the `?` lines) and
+offer the skill that fills it.
 List the other missing sections with the skill that fills each. Do not fill a
 missing section yourself from guesses.
 

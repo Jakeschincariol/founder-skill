@@ -27,6 +27,13 @@ turn each into a solution, keep the ones that are cheap to deliver and valuable
 to the buyer, and stack them. Then strengthen it with real scarcity or urgency
 (never fake), bonuses, a guarantee and a clear name.
 
+On the board, judge whether a strong stack is possible here; do not write it.
+Building the offer is `/founder-offer`'s job.
+
+Scoring: high when the market passes all four tests and the value equation is
+strong on likelihood and effort. PASS when the market is weak (little pain, no
+money, hard to reach, shrinking) or the only edge is price.
+
 Questions this lens asks: Who exactly has this pain and money? Why would they
 believe it works? How fast do they get a result? What is the guarantee? Could you
 double the price and still be the obvious choice?
@@ -40,12 +47,16 @@ margins. The goal is a small market you can dominate, then expand from.
 
 **What makes a durable business:** proprietary technology or know-how roughly ten
 times better than the next option on something that matters; network effects;
-economies of scale; a brand. Most small businesses have none of these, so ask
-which one this could build.
+economies of scale; a brand. Most small businesses have none of these at
+startup scale, so look for the small versions: the only one of its kind in a
+neighbourhood or a niche, a local brand people name, regulars who rarely switch,
+a supplier deal others cannot get. Ask which one this can build, and how fast. A
+small business is not a PASS just for being small.
 
 **The seven questions:** the engineering question (is it a breakthrough, or an
 incremental improvement?), timing (why now?), monopoly (does it start with a big
-share of a small market?), people (is this the right team?), distribution (is
+share of a small market?), people (does the business need skills nobody on the
+team has yet? name it as a risk to solve, never as a score of the founder), distribution (is
 there a way to reach buyers, not just a product?), durability (will it still hold
 its position in ten years?), and the secret (what does the founder know that
 others do not?).
@@ -53,14 +64,19 @@ others do not?).
 **Distribution is half of it.** A good product with no way to reach customers is
 not a business. Ask how the first 100 customers arrive and what each one costs.
 
+Scoring: high when there is a small market to own first, a real secret or edge,
+and a cheap way to reach the first 100 customers. PASS when it is the same as
+what is already within reach of the buyer, a copycat could match it within months,
+and there is no clear way to reach buyers.
+
 Questions this lens asks: Who else sells this within reach of the same buyer?
 What is the small market this can own first? What is the secret? What stops a
 copycat in month six?
 
 ## The Product lens
 
-Source: Walter Isaacson, *Steve Jobs* (2011), and the public record of how Apple
-built products.
+Source: Walter Isaacson, *Steve Jobs* (2011), and his summary of it, "The Real
+Leadership Lessons of Steve Jobs", *Harvard Business Review*, April 2012.
 
 **Focus means saying no.** Most ideas do too many things. Ask what to cut until
 what is left is the one thing the business must do brilliantly.
@@ -78,6 +94,10 @@ can.
 
 **Simplicity is the hard part.** If the pitch needs a paragraph, the product is not
 clear yet. Ask for it in one sentence.
+
+Scoring: high when the one thing is clear in a sentence and the customer's first
+five minutes are designed end to end. PASS when it tries to do too much, cannot
+be said simply, or depends on hand-offs nobody owns.
 
 Questions this lens asks: What is the one thing? What does the first five minutes
 with this feel like for the customer? What would you cut? Where is the experience

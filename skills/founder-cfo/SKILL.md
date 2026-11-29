@@ -17,7 +17,11 @@ argument-hint: "[path to numbers.json]"
 The person who asks "and what does that cost?" Margins decide whether a good idea
 is a business. This skill finds them, with every number traceable to an input.
 
-Tool in this folder:
+What the user typed after `/founder-cfo`: `$ARGUMENTS`. If it is a path, use that
+numbers file instead of `founder/numbers.json`.
+
+Tool in this folder (if `${CLAUDE_SKILL_DIR}` is not expanded, use the base
+directory Claude Code printed for this skill):
 
 ```bash
 python3 "${CLAUDE_SKILL_DIR}/unit_economics.py" founder/numbers.json --out founder/cfo.md
@@ -32,7 +36,8 @@ matcha café). It needs:
 | --- | --- |
 | `unit` | what one sale is: a cup, an order, a client-month, a seat |
 | `price` | price per unit before tax |
-| `variable` | the cost of ONE unit: ingredients, packaging, shipping, card fees, per-sale commissions |
+| `variable` | the cost of ONE unit: ingredients, packaging, shipping, per-sale commissions. A cost that is a share of the price (card fees, platform commission, a refund guarantee) goes in as `{"label": "Card fees", "pct": 0.029}` so it moves with the price |
+| `days_per_month` | selling days in a month; defaults to 30, so set it for anything closed some days (about 22 for weekdays only) |
 | `fixed_monthly` | what you pay every month regardless: rent, salaries, software, insurance |
 | `startup` | one-off spend before opening: deposits, build-out, equipment, first inventory, launch ads |
 | `plan_per_day` | the volume once it is up and running |
@@ -78,7 +83,9 @@ python3 "${CLAUDE_SKILL_DIR}/unit_economics.py" founder/numbers.json --volume 0.
 
 ## Step 3: the CFO's note
 
-Add a short section at the top of `founder/cfo.md`, in plain words:
+Write the note only after the last run of the tool: every run with `--out`
+rewrites `founder/cfo.md` from scratch, so after any re-run, add the note again.
+Put a short section at the top of `founder/cfo.md`, in plain words:
 
 - **The margin**: the profit margin at plan, and the contribution per unit.
 - **The line to watch**: the one cost or assumption that moves the result most

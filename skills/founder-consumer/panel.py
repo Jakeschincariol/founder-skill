@@ -26,6 +26,7 @@ import argparse
 import json
 import os
 import random
+import shutil
 import sys
 
 FIRST_NAMES = [
@@ -42,6 +43,9 @@ FIRST_NAMES = [
 ]
 REASONS = ["price", "habit", "need", "trust", "quality", "convenience", "timing", "values", "other"]
 ANSWER_FIELDS = {"id", "buys", "reason_code", "reason"}
+PRICE_FIELDS = ("price_too_cheap", "price_cheap", "price_expensive", "price_too_expensive")
+# fields that come from the dealt card; an answer must not overwrite them
+CARD_FIELDS = {"name", "age", "segment", "income", "behaviour", "behaviour_how", "habit", "objection_dealt"}
 WAVE = 10
 
 
@@ -68,6 +72,8 @@ def validate_customer(c):
     for s in c["segments"]:
         if "name" not in s or "income" not in s or len(s["income"]) != 2:
             raise PanelError("every segment needs a name and an income [low, high]")
+        if "age" in s and (not isinstance(s["age"], list) or len(s["age"]) != 2 or s["age"][0] > s["age"][1]):
+            raise PanelError("a segment's age must be [youngest, oldest] (%s)" % s["name"])
     for b in c["behaviours"]:
         if "name" not in b:
             raise PanelError("every behaviour needs a name")
@@ -98,10 +104,11 @@ def deal(customer, n=100, seed=7):
     for i in range(n):
         s, b = segs[i], behs[i]
         lo, hi = float(s["income"][0]), float(s["income"][1])
+        seg_age = s.get("age") or age  # a segment can narrow the age range (no 24-year-old high earners)
         cards.append({
             "id": "P%03d" % (i + 1),
             "name": names[i],
-            "age": rng.randint(int(age[0]), int(age[1])),
+            "age": rng.randint(int(seg_age[0]), int(seg_age[1])),
             "segment": s["name"],
             "income": int(round(rng.uniform(lo, hi), -3)),
             "behaviour": b["name"],
@@ -144,11 +151,35 @@ def init(d, customer_path, pitch_path, n=100, seed=None):
     if seed is None:
         seed = random.SystemRandom().randrange(1, 10 ** 6)
     cards = deal(customer, n, seed)
-    _write_json(_path(d, "panel.json"), {"n": n, "seed": seed, "customer": customer, "pitch": pitch})
+    archived = _archive(d)
+    _write_json(_path(d, "panel.json"), {"n": n, "seed": seed, "customer": customer, "pitch": pitch,
+                                         "previous_panel": archived})
     _write_json(_path(d, "personas.json"), cards)
     os.makedirs(_path(d, "briefs"), exist_ok=True)
     os.makedirs(_path(d, "answers"), exist_ok=True)
     return cards
+
+
+STATE = ("panel.json", "personas.json", "briefs", "answers", "results.md", "results.json")
+
+
+def _archive(d):
+    """Move an earlier panel out of the way, so its answers are never counted against new cards.
+
+    Nothing is deleted: the old panel goes to <dir>/archive/<n>/ and the path is returned.
+    """
+    present = [x for x in STATE if os.path.exists(_path(d, x))]
+    worth_keeping = [x for x in present if not os.path.isdir(_path(d, x)) or os.listdir(_path(d, x))]
+    if not worth_keeping:
+        return None
+    k = 1
+    while os.path.exists(_path(d, "archive", str(k))):
+        k += 1
+    dest = _path(d, "archive", str(k))
+    os.makedirs(dest)
+    for x in present:
+        shutil.move(_path(d, x), _path(dest, x))
+    return dest
 
 
 def load_state(d):
@@ -172,6 +203,8 @@ You are one of these people: {target}.
 === END ===
 
 Decide as {name} would, with {name}'s money, habits and doubts, in a normal week. Do not be agreeable. Do not invent facts about the business beyond what is written above.
+
+This brief is everything you know. Do not open any other file, do not read other buyers' answers, and do not search the web or look the business up: a passer-by would not.
 
 Create the file {out} with your file-writing tool (do not just print the answer in your reply) containing ONLY this JSON, no markdown fence, nothing else:
 {{
@@ -226,6 +259,24 @@ def _answer_ok(path, pid):
         return "'buys' must be true or false"
     if a.get("reason_code") not in REASONS:
         return "reason_code %r is not one of %s" % (a.get("reason_code"), ", ".join(REASONS))
+    clash = sorted(CARD_FIELDS & set(a))
+    if clash:
+        return "answers cannot set %s (that comes from the card)" % ", ".join(clash)
+    if "purchases_first_month" in a:
+        n = _num(a["purchases_first_month"])
+        if n is None or n < 0 or isinstance(a["purchases_first_month"], bool):
+            return "'purchases_first_month' must be a number, 0 or more"
+        if not a["buys"] and n > 0:
+            return "does not buy but says %g purchases in the first month" % n
+    given = [k for k in PRICE_FIELDS if a.get(k) not in (None, "")]
+    if given:
+        if len(given) < 4:
+            return "gave %d of the 4 price answers; give all four or none" % len(given)
+        prices = [_num(a[k]) for k in PRICE_FIELDS]
+        if any(p is None or p <= 0 or isinstance(a[k], bool) for p, k in zip(prices, PRICE_FIELDS)):
+            return "price answers must be numbers above zero"
+        if not prices[0] <= prices[1] <= prices[2] <= prices[3]:
+            return "price answers out of order (too cheap <= bargain <= expensive <= too expensive)"
     return None
 
 
@@ -283,7 +334,11 @@ def tally(d):
             skipped.append((c["id"], p))
             continue
         a = _read_json(path)
-        rows.append(dict(by_id[c["id"]], **{k: v for k, v in a.items() if k != "id"}, id=c["id"]))
+        row = dict(by_id[c["id"]])
+        row["objection_dealt"] = row.pop("objection")  # the doubt we handed them, kept apart from their own
+        row.update({k: v for k, v in a.items() if k != "id"})
+        row["id"] = c["id"]
+        rows.append(row)
     if not rows:
         raise PanelError("no valid answers yet: run the briefs first (panel.py prompts)")
 
@@ -318,6 +373,7 @@ def tally(d):
         "answered": len(rows), "skipped": skipped, "buys": len(yes), "passes": len(no),
         "buy_rate": len(yes) / len(rows),
         "by_segment": group("segment"), "by_behaviour": group("behaviour"), "by_income": group("income_band"),
+        "by_objection_dealt": group("objection_dealt"),
         "why_not": [(k, len(v), [r["reason"] for r in v[:2]], [r["id"] for r in v[:2]]) for k, v in reasons(no)],
         "why_yes": [(k, len(v), [r["reason"] for r in v[:2]], [r["id"] for r in v[:2]]) for k, v in reasons(yes)],
         "flip": [r["would_change_my_mind"] for r in no if (r.get("would_change_my_mind") or "").strip()],
@@ -340,7 +396,8 @@ def results_md(res):
     L.append("")
     L.append("These are simulated buyers, not customers. Use this to find objections and weak spots, then confirm the"
              " big ones with real people before you spend.")
-    for title, key in (("By segment", "by_segment"), ("By buying behaviour", "by_behaviour"), ("By income", "by_income")):
+    for title, key in (("By segment", "by_segment"), ("By buying behaviour", "by_behaviour"), ("By income", "by_income"),
+                       ("By the doubt each buyer was handed", "by_objection_dealt")):
         L += ["", "## %s" % title, "", "| group | buyers | buy rate |", "| --- | ---: | ---: |"]
         for k, n, r in res[key]:
             L.append("| %s | %d | %s%s |" % (k, n, pct(r), "  (thin)" if n < 8 else ""))
@@ -383,6 +440,9 @@ def main(argv=None):
         if a.cmd == "init":
             cards = init(a.dir, a.customer, a.pitch, a.n, a.seed)
             st, _ = load_state(a.dir)
+            if st.get("previous_panel"):
+                print("an earlier panel was here; it is kept in %s and none of its answers carry over"
+                      % st["previous_panel"])
             print("dealt %d buyers (seed %s) into %s. Next: panel.py prompts" % (len(cards), st["seed"], a.dir))
         elif a.cmd == "prompts":
             waves = write_briefs(a.dir, a.wave)
