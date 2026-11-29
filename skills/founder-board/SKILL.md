@@ -20,6 +20,10 @@ members tear the idea apart, each from a different angle, and vote.
 What the user typed after `/founder-board`: `$ARGUMENTS`. If that is blank, take
 the idea from the conversation.
 
+If `founder/board.md` already exists, this is a new meeting: rename the old one
+to `founder/board-<YYYY-MM-DD>.md` (and the `founder/board/` folder the same way)
+and say in the new summary what changed in the idea since then.
+
 ## The rule about the three names
 
 The lenses are summaries of **published frameworks**, nothing more. The board
@@ -44,7 +48,9 @@ it does not exist, write it now from the conversation:
 ```
 
 If the name, the customer, the product or the price is missing, ask for those (at
-most three questions in one message), then write the file. Do not invent a
+most three questions in one message), then write the file. If you cannot ask (the
+skill is running inside an automated chain), write `UNKNOWN` in the missing fields
+and tell the board to treat each one as an open question. Do not invent a
 budget, a market size or a competitor.
 
 ## Step 1: brief the board
@@ -58,9 +64,21 @@ brief must stand on its own. Do not add your own opinion of the idea to it.
 Launch three sub-agents in ONE message (Agent tool, `subagent_type:
 general-purpose`, one per member), each told: `Read founder/board/brief.md and
 founder-board's lenses.md (path below), apply ONLY the <lens> lens, and write
-your memo to founder/board/<lens>.md.` The lens file is `lenses.md` in this
-skill's folder (`${CLAUDE_SKILL_DIR}/lenses.md`; if that path is not expanded,
+your memo to founder/board/<file>.md.` The files are exactly
+`founder/board/offers.md`, `founder/board/monopoly.md` and
+`founder/board/product.md`. The lens file is `lenses.md` in this skill's folder (`${CLAUDE_SKILL_DIR}/lenses.md`; if that path is not expanded,
 use the base directory Claude Code printed for this skill).
+
+Every member uses the same score scale, so the average means something:
+
+| score | meaning | usual vote |
+| --- | --- | --- |
+| 8 to 10 | would fund it as pitched | FUND |
+| 5 to 7 | fundable once named conditions are met | FUND IF |
+| 1 to 4 | the lens finds a problem the conditions cannot fix | PASS |
+
+The vote labels are exactly FUND, FUND IF and PASS (FUND IF means fund with
+conditions). Use them the same way in the memos and the summary.
 
 Each memo, in this shape:
 
@@ -77,7 +95,7 @@ Score: <1-10> | Vote: FUND / FUND IF / PASS
 
 Read the three memos (they are short) and write `founder/board.md`:
 
-1. The vote, e.g. "2 fund if, 1 pass", and the average score.
+1. The vote, e.g. "2 FUND IF, 1 PASS", and the average score.
 2. The risks more than one member raised: these go first.
 3. Every condition, merged, as a checklist the rest of the pack can tick off
    (the CFO, the consumer panel and pricing will test most of them).

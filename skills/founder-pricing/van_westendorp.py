@@ -53,7 +53,14 @@ def read(path):
     """Return (rows, dropped) where rows are (too_cheap, cheap, expensive, too_expensive)."""
     raw = []
     if os.path.isdir(path):
-        for fp in sorted(glob.glob(os.path.join(path, "*.json"))):
+        files = sorted(glob.glob(os.path.join(path, "*.json")))
+        # inside a founder-consumer panel, read only the buyers dealt on this panel
+        personas = os.path.join(os.path.dirname(os.path.abspath(path)), "personas.json")
+        if os.path.isfile(personas):
+            with open(personas, encoding="utf-8") as fh:
+                ids = {c["id"] for c in json.load(fh)}
+            files = [fp for fp in files if os.path.splitext(os.path.basename(fp))[0] in ids]
+        for fp in files:
             try:
                 with open(fp, encoding="utf-8") as fh:
                     a = json.load(fh)
@@ -98,16 +105,29 @@ def cross(grid, falling, rising):
     return None
 
 
+def _grid(rows, step=None):
+    """Prices to evaluate the curves at.
+
+    Every distinct answer is on the grid (the curves only change there), plus a fine
+    even grid across the middle 90% of answers. One wild answer ("too expensive at
+    $1,000") widens the range but no longer makes the grid coarse where the
+    crossings are.
+    """
+    values = sorted(v for r in rows for v in r)
+    lo_mid = values[int(0.05 * (len(values) - 1))]
+    hi_mid = values[int(round(0.95 * (len(values) - 1)))]
+    step = step or max(0.01, (hi_mid - lo_mid) / 400.0)
+    fine, p = [], lo_mid
+    while p <= hi_mid + 1e-9:
+        fine.append(round(p, 4))
+        p += step
+    return sorted(set(values) | set(fine))
+
+
 def analyse(rows, step=None):
     if len(rows) < 5:
         raise PricingError("need at least 5 complete answers (got %d)" % len(rows))
-    lo = min(r[0] for r in rows)
-    hi = max(r[3] for r in rows)
-    step = step or max(0.01, round((hi - lo) / 400, 2))
-    grid, p = [], lo
-    while p <= hi + 1e-9:
-        grid.append(round(p, 4))
-        p += step
+    grid = _grid(rows, step)
     tc, ch, ex, te = curves(rows, grid)
     not_cheap = [1 - v for v in ch]
     not_exp = [1 - v for v in ex]

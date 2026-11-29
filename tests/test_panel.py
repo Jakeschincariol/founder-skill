@@ -1,3 +1,5 @@
+import contextlib
+import io
 import json
 import os
 import shutil
@@ -101,6 +103,84 @@ class Flow(unittest.TestCase):
     def test_tally_with_no_answers_refuses(self):
         with self.assertRaises(panel.PanelError):
             panel.tally(self.d)
+
+    def test_a_new_init_never_reuses_old_answers(self):
+        for i in range(1, 21):
+            self.answer("P%03d" % i, True, "quality")
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(panel.main(["--dir", self.d, "tally"]), 0)      # writes results.json
+        with tempfile.NamedTemporaryFile("w", suffix=".md", delete=False) as fh:
+            fh.write("A different pitch at $4.")
+        try:
+            panel.init(self.d, example("founder-consumer", "customer.example.json"), fh.name, n=20, seed=9)
+        finally:
+            os.remove(fh.name)
+        ids = [j[0] for w in panel.write_briefs(self.d) for j in w]
+        self.assertEqual(len(ids), 20)                       # everyone runs again
+        with self.assertRaises(panel.PanelError):
+            panel.tally(self.d)                              # nothing old is counted
+        state, _ = panel.load_state(self.d)
+        old = state["previous_panel"]
+        self.assertTrue(os.path.isfile(os.path.join(old, "answers", "P001.json")))  # kept, not deleted
+        self.assertTrue(os.path.isfile(os.path.join(old, "results.json")))
+
+    def test_a_fresh_folder_archives_nothing(self):
+        state, _ = panel.load_state(self.d)
+        self.assertIsNone(state["previous_panel"])
+
+    def test_prices_are_optional_but_must_be_whole_and_in_order(self):
+        good = dict(price_too_cheap=3, price_cheap=5, price_expensive=7, price_too_expensive=9)
+        self.answer("P001", True, **good)
+        self.answer("P002", False, price_too_cheap=9, price_cheap=5, price_expensive=7, price_too_expensive=8)
+        self.answer("P003", False, price_too_cheap=3, price_cheap=5)
+        self.answer("P004", False, price_too_cheap="cheap", price_cheap=5, price_expensive=7, price_too_expensive=9)
+        self.answer("P005", False)                                       # no prices at all: fine
+        probs = dict(panel.check(self.d))
+        for pid in ("P001", "P005"):
+            self.assertNotIn(pid, probs)
+        self.assertIn("out of order", probs["P002"])
+        self.assertIn("2 of the 4", probs["P003"])
+        self.assertIn("numbers", probs["P004"])
+
+    def test_a_no_with_purchases_is_refused(self):
+        self.answer("P001", False, purchases_first_month=3)
+        self.assertIn("does not buy", dict(panel.check(self.d))["P001"])
+
+    def test_an_answer_cannot_overwrite_the_card(self):
+        self.answer("P001", True, income="lots")
+        self.assertIn("income", dict(panel.check(self.d))["P001"])
+
+    def test_tally_keeps_the_dealt_doubt_apart(self):
+        _, cards = panel.load_state(self.d)
+        for i in range(1, 21):
+            self.answer("P%03d" % i, i <= 5, objection="my own words")
+        res = panel.tally(self.d)
+        self.assertEqual(sum(n for _, n, _ in res["by_objection_dealt"]), 20)
+        self.assertEqual({k for k, _, _ in res["by_objection_dealt"]}, {c["objection"] for c in cards})
+        self.assertIn("By the doubt each buyer was handed", panel.results_md(res))
+
+    def test_small_groups_are_marked_thin(self):
+        for i in range(1, 21):
+            self.answer("P%03d" % i, i % 2 == 0)
+        self.assertIn("(thin)", panel.results_md(panel.tally(self.d)))
+
+    def test_the_brief_keeps_the_buyer_to_the_brief(self):
+        waves = panel.write_briefs(self.d)
+        with open(waves[0][0][1], encoding="utf-8") as fh:
+            self.assertIn("Do not open any other file", fh.read())
+
+
+class DealMore(unittest.TestCase):
+    def test_names_stay_unique_past_the_name_list(self):
+        cards = panel.deal(customer(), 250, 1)
+        self.assertEqual(len({c["name"] for c in cards}), 250)
+
+    def test_a_segment_can_narrow_the_age(self):
+        c = customer()
+        c["segments"][2]["age"] = [32, 38]
+        for card in panel.deal(c, 100, 4):
+            if card["segment"] == "High earner":
+                self.assertGreaterEqual(card["age"], 32)
 
 
 if __name__ == "__main__":

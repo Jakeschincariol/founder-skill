@@ -17,10 +17,14 @@ Price is the fastest lever on the margin and the one founders guess most. This
 skill sets it from three things you can check: what buyers said, what competitors
 charge, and what the business needs to earn.
 
-Tool in this folder:
+What the user typed after `/founder-pricing`: `$ARGUMENTS`. Use it as the current
+price; if blank, take the price from `founder/numbers.json`.
+
+Tool in this folder (if `${CLAUDE_SKILL_DIR}` is not expanded, use the base
+directory Claude Code printed for this skill):
 
 ```bash
-python3 "${CLAUDE_SKILL_DIR}/van_westendorp.py" founder/panel/answers --price 6.50 --out founder/pricing-curve.md
+python3 "${CLAUDE_SKILL_DIR}/van_westendorp.py" founder/panel/answers --price <current price> --out founder/pricing-curve.md
 ```
 
 ## Step 1: what buyers said
@@ -37,7 +41,8 @@ time). It reports:
 | IPP | where as many call it a bargain as call it expensive |
 | PME | above this, too many will not buy at all |
 
-PMC to PME is the acceptable range. If the panel has not run, say so and offer to
+PMC to PME is the acceptable range. Buyers saw the pitch's price before they
+answered, so their answers lean towards it; say so next to the range. If the panel has not run, say so and offer to
 run `/founder-consumer --quick` first. Do not invent a range.
 
 ## Step 2: what competitors charge

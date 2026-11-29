@@ -17,7 +17,10 @@ The input (see example.json in this folder):
     unit              what you sell one of: "cup", "order", "client-month"
     price             price per unit, before tax
     variable          [{label, cost}]  cost of ONE unit: ingredients, packaging,
-                      shipping, card fees, a per-unit commission
+                      shipping, a per-unit commission. A cost that is a share
+                      of the price (card fees, platform commission) can be
+                      given as {label, pct} instead, e.g. {"pct": 0.029}, so it
+                      moves when the price does.
     fixed_monthly     [{label, cost}]  costs you pay every month whatever you sell:
                       rent, salaries, software, insurance
     startup           [{label, cost}]  one-off spend before you open
@@ -54,16 +57,41 @@ def _whole(v):
     return "%s$%s" % (sign, "{:,.0f}".format(abs(round(v))))
 
 
-def _sum(items, field):
-    total = 0.0
-    for i, it in enumerate(items or []):
-        if not isinstance(it, dict) or "cost" not in it:
-            raise NumbersError("%s[%d] needs a 'cost'" % (field, i))
-        try:
-            total += float(it["cost"])
-        except (TypeError, ValueError):
-            raise NumbersError("%s[%d].cost is not a number: %r" % (field, i, it["cost"]))
-    return total
+def _number(v, what, minimum=0.0, above=False):
+    """A number from the input, or a NumbersError that says which field is wrong."""
+    if isinstance(v, bool):
+        raise NumbersError("%s is not a number: %r" % (what, v))
+    try:
+        x = float(v)
+    except (TypeError, ValueError):
+        raise NumbersError("%s is not a number: %r" % (what, v))
+    if math.isnan(x) or math.isinf(x):
+        raise NumbersError("%s is not a usable number: %r" % (what, v))
+    if above and x <= minimum:
+        raise NumbersError("%s must be above %g (got %g)" % (what, minimum, x))
+    if not above and x < minimum:
+        raise NumbersError("%s cannot be below %g (got %g)" % (what, minimum, x))
+    return x
+
+
+def _item_cost(it, field, i, price=None):
+    """The cost of one line. A {pct} line is a share of the price (variable costs only)."""
+    if not isinstance(it, dict) or ("cost" not in it and "pct" not in it):
+        raise NumbersError("%s[%d] needs a 'cost'%s" % (field, i, " or a 'pct'" if price is not None else ""))
+    if "cost" in it:
+        return _number(it["cost"], "%s[%d].cost" % (field, i))
+    if price is None:
+        raise NumbersError("%s[%d]: 'pct' only works for variable costs; give a 'cost'" % (field, i))
+    pct = _number(it["pct"], "%s[%d].pct" % (field, i))
+    if pct >= 1:
+        raise NumbersError("%s[%d].pct is a share of the price, e.g. 0.029 for 2.9%% (got %g)" % (field, i, pct))
+    return pct * price
+
+
+def _sum(items, field, price=None):
+    if items is not None and not isinstance(items, list):
+        raise NumbersError("'%s' must be a list of {label, cost}" % field)
+    return sum(_item_cost(it, field, i, price) for i, it in enumerate(items or []))
 
 
 def load(path):
@@ -78,34 +106,45 @@ def load(path):
 
 def analyse(spec, price=None, volume=1.0):
     """Return a dict of every number in the report. Pure function, easy to test."""
+    if not isinstance(spec, dict):
+        raise NumbersError("the numbers must be one JSON object, not %s" % type(spec).__name__)
     if "price" not in spec and price is None:
         raise NumbersError("'price' is missing")
-    p = float(price if price is not None else spec["price"])
-    if p <= 0:
-        raise NumbersError("price must be above zero")
-    days = float(spec.get("days_per_month", 30))
-    var = _sum(spec.get("variable"), "variable")
+    p = _number(price if price is not None else spec["price"], "price", above=True)
+    volume = _number(volume, "volume", above=True)
+    days = _number(spec.get("days_per_month", 30), "days_per_month", above=True)
+    if days > 31:
+        raise NumbersError("days_per_month is selling days in one month, at most 31 (got %g)" % days)
+    var = _sum(spec.get("variable"), "variable", price=p)
     fixed = _sum(spec.get("fixed_monthly"), "fixed_monthly")
     startup = _sum(spec.get("startup"), "startup")
 
     if "plan_per_day" not in spec and "ramp_per_day" not in spec:
         raise NumbersError("give 'plan_per_day' or 'ramp_per_day' (12 numbers)")
-    plan = float(spec.get("plan_per_day", 0)) * volume
+    plan = _number(spec.get("plan_per_day", 0), "plan_per_day") * volume
     ramp = spec.get("ramp_per_day")
+    ramp_given = ramp is not None
     if ramp is None:
         ramp = [plan] * 12
     else:
-        if len(ramp) != 12:
-            raise NumbersError("'ramp_per_day' needs 12 numbers, one per month (got %d)" % len(ramp))
-        ramp = [float(v) * volume for v in ramp]
+        if not isinstance(ramp, list) or len(ramp) != 12:
+            raise NumbersError("'ramp_per_day' needs 12 numbers, one per month (got %s)" % (
+                len(ramp) if isinstance(ramp, list) else repr(ramp)))
+        ramp = [_number(v, "ramp_per_day[%d]" % i) * volume for i, v in enumerate(ramp)]
     if not plan:
         plan = ramp[-1]
+
+    def margin_at(per_day):
+        units = per_day * days
+        if not units:
+            return None  # no volume, no margin to speak of
+        return (contribution - fixed / units) / p
 
     contribution = p - var
     contribution_pct = contribution / p
     breakeven_day = math.inf if contribution <= 0 else fixed / (contribution * days)
-    plan_units_month = plan * days
-    margin_at_plan = (contribution - (fixed / plan_units_month if plan_units_month else math.inf)) / p
+    margin_at_plan = margin_at(plan)
+    margin_month12 = margin_at(ramp[-1])
 
     months = []
     cumulative = -startup
@@ -126,8 +165,13 @@ def analyse(spec, price=None, volume=1.0):
     # the cash you need: startup plus the deepest hole the monthly losses dig
     lowest = min([-startup] + [m["cumulative"] for m in months])
     cash_needed = -lowest
+    # still losing money in month 12: the hole keeps getting deeper after year 1
+    cash_still_falling = months[-1]["profit"] < 0
 
     capacity = spec.get("capacity_per_day")
+    if capacity is not None:
+        capacity = _number(capacity, "capacity_per_day", above=True)
+        capacity = int(capacity) if capacity == int(capacity) else capacity
     flags = []
     if contribution <= 0:
         flags.append("Each unit loses money before rent and salaries: the price is below the variable cost.")
@@ -139,34 +183,48 @@ def analyse(spec, price=None, volume=1.0):
         flags.append("Year 1 loses money on operations (%s)." % _whole(year_profit))
     if payback_month is None:
         flags.append("The startup spend is not earned back within year 1.")
+    if cash_still_falling:
+        flags.append("Month 12 still loses money, so the cash needed is more than %s and still rising."
+                     % _whole(cash_needed))
+    if ramp_given and plan and max(ramp) < plan:
+        flags.append("Year 1 never reaches the plan volume (%.0f a day; the ramp peaks at %.0f), so the margin"
+                     " at plan is not reached in year 1." % (plan, max(ramp)))
 
     return {
         "business": spec.get("business", ""), "unit": spec.get("unit", "unit"),
         "price": p, "variable_per_unit": var, "contribution": contribution,
         "contribution_pct": contribution_pct, "fixed_monthly": fixed, "startup": startup,
-        "plan_per_day": plan, "margin_at_plan": margin_at_plan, "breakeven_per_day": breakeven_day,
+        "plan_per_day": plan, "margin_at_plan": margin_at_plan, "margin_month12": margin_month12,
+        "month12_per_day": ramp[-1], "breakeven_per_day": breakeven_day,
         "capacity_per_day": capacity, "year1_revenue": year_revenue, "year1_profit": year_profit,
         "year1_after_startup": year_profit - startup, "payback_month": payback_month,
-        "cash_needed": cash_needed, "months": months, "flags": flags,
+        "cash_needed": cash_needed, "cash_still_falling": cash_still_falling, "months": months, "flags": flags,
         "variable_items": spec.get("variable", []), "fixed_items": spec.get("fixed_monthly", []),
         "startup_items": spec.get("startup", []),
     }
 
 
-def sensitivity(spec):
+def sensitivity(spec, base_label="Base plan"):
     """The three what-ifs every plan should survive."""
     base = analyse(spec)
-    rows = [("Base plan", base)]
+    rows = [(base_label, base)]
     rows.append(("Price -10%", analyse(spec, price=base["price"] * 0.9)))
     rows.append(("Volume -20%", analyse(spec, volume=0.8)))
     worse = json.loads(json.dumps(spec))
     for it in worse.get("variable", []):
-        it["cost"] = float(it["cost"]) * 1.15
+        if "cost" in it:
+            it["cost"] = float(it["cost"]) * 1.15
+        else:
+            it["pct"] = float(it["pct"]) * 1.15
     rows.append(("Unit costs +15%", analyse(worse)))
     return rows
 
 
-def report(spec, a):
+def _pct(v):
+    return "no volume" if v is None else "%.0f%%" % (v * 100)
+
+
+def report(spec, a, base_label="Base plan"):
     u = a["unit"]
     L = []
     L.append("# Unit economics: %s" % (a["business"] or "your business"))
@@ -179,7 +237,11 @@ def report(spec, a):
     L.append("| --- | ---: |")
     L.append("| Price | %s |" % _money(a["price"]))
     for it in a["variable_items"]:
-        L.append("| %s | -%s |" % (it.get("label", "cost"), _money(float(it["cost"]))))
+        if "cost" in it:
+            L.append("| %s | -%s |" % (it.get("label", "cost"), _money(float(it["cost"]))))
+        else:
+            L.append("| %s (%.1f%% of the price) | -%s |" % (it.get("label", "cost"), float(it["pct"]) * 100,
+                                                          _money(float(it["pct"]) * a["price"])))
     L.append("| **Contribution** (what each %s leaves to pay the fixed costs) | **%s** (%.0f%%) |"
              % (u, _money(a["contribution"]), a["contribution_pct"] * 100))
     L.append("")
@@ -191,8 +253,11 @@ def report(spec, a):
     be = a["breakeven_per_day"]
     L.append("- **Break-even: %s %ss a day.** Below that you lose money every month." % (
         "never (each unit loses money)" if math.isinf(be) else "{:,.0f}".format(math.ceil(be)), u))
-    L.append("- **Profit margin at your plan** (%s a day): **%.0f%%** of every sale, after every cost." % (
-        "{:,.0f}".format(a["plan_per_day"]), a["margin_at_plan"] * 100))
+    L.append("- **Profit margin at your plan** (%s a day): **%s** of every sale, after every operating cost"
+             " and before income tax." % ("{:,.0f}".format(a["plan_per_day"]), _pct(a["margin_at_plan"])))
+    if a["month12_per_day"] != a["plan_per_day"]:
+        L.append("- Profit margin in month 12 (%s a day): %s." % ("{:,.0f}".format(a["month12_per_day"]),
+                                                               _pct(a["margin_month12"])))
     if a["capacity_per_day"] is not None:
         L.append("- Capacity: %s a day." % a["capacity_per_day"])
     L.append("")
@@ -207,15 +272,19 @@ def report(spec, a):
     L.append("- **Year 1 operating profit: %s** on %s of revenue." % (_whole(a["year1_profit"]), _whole(a["year1_revenue"])))
     L.append("- After the %s startup spend: %s." % (_whole(a["startup"]), _whole(a["year1_after_startup"])))
     L.append("- Startup money earned back: %s." % ("month %d" % a["payback_month"] if a["payback_month"] else "not within year 1"))
-    L.append("- Cash you need before it pays for itself: **%s**." % _whole(a["cash_needed"]))
+    if a["cash_still_falling"]:
+        L.append("- Cash you need before it pays for itself: **more than %s**, and still rising after month 12."
+                 % _whole(a["cash_needed"]))
+    else:
+        L.append("- Cash you need before it pays for itself: **%s**." % _whole(a["cash_needed"]))
     L.append("")
     L.append("## What if")
     L.append("")
     L.append("| scenario | margin at plan | break-even a day | year 1 profit |")
     L.append("| --- | ---: | ---: | ---: |")
-    for name, s in sensitivity(spec):
+    for name, s in sensitivity(spec, base_label):
         be = s["breakeven_per_day"]
-        L.append("| %s | %.0f%% | %s | %s |" % (name, s["margin_at_plan"] * 100,
+        L.append("| %s | %s | %s | %s |" % (name, _pct(s["margin_at_plan"]),
                                               "never" if math.isinf(be) else "{:,.0f}".format(math.ceil(be)),
                                               _whole(s["year1_profit"])))
     L.append("")
@@ -237,16 +306,26 @@ def main(argv=None):
     ap.add_argument("--price", type=float, help="what-if price")
     ap.add_argument("--volume", type=float, default=1.0, help="what-if volume multiplier")
     args = ap.parse_args(argv)
+    label = "Base plan"
     try:
         spec = load(args.numbers)
+        if not isinstance(spec, dict):
+            raise NumbersError("%s must hold one JSON object" % args.numbers)
+        changed = []
         if args.price is not None:
             spec = dict(spec, price=args.price)
+            changed.append("price %s" % _money(args.price))
         if args.volume != 1.0:
+            _number(args.volume, "--volume", above=True)
             spec = dict(spec)
             if "plan_per_day" in spec:
-                spec["plan_per_day"] = float(spec["plan_per_day"]) * args.volume
-            if "ramp_per_day" in spec:
-                spec["ramp_per_day"] = [float(v) * args.volume for v in spec["ramp_per_day"]]
+                spec["plan_per_day"] = _number(spec["plan_per_day"], "plan_per_day") * args.volume
+            if isinstance(spec.get("ramp_per_day"), list):
+                spec["ramp_per_day"] = [_number(v, "ramp_per_day[%d]" % i) * args.volume
+                                        for i, v in enumerate(spec["ramp_per_day"])]
+            changed.append("volume x%g" % args.volume)
+        if changed:
+            label = "This what-if (%s)" % ", ".join(changed)
         a = analyse(spec)
     except NumbersError as e:
         print("error: %s" % e, file=sys.stderr)
@@ -254,9 +333,9 @@ def main(argv=None):
     if args.json:
         out = {k: v for k, v in a.items() if not k.endswith("_items")}
         out["breakeven_per_day"] = None if math.isinf(out["breakeven_per_day"]) else out["breakeven_per_day"]
-        print(json.dumps(out, indent=1))
+        print(json.dumps(out, indent=1, allow_nan=False))
         return 0
-    text = report(spec, a)
+    text = report(spec, a, label)
     if args.out:
         with open(args.out, "w", encoding="utf-8") as fh:
             fh.write(text)
