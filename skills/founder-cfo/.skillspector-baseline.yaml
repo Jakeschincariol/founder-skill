@@ -1,0 +1,17 @@
+# SkillSpector baseline (https://github.com/NVIDIA/SkillSpector).
+# Reviewed, narrowly scoped suppressions for findings that were checked by hand
+# and are not vulnerabilities. Reasons are in SECURITY.md. Apply with:
+#   skillspector scan <this folder> --no-llm --use-shipped-baseline
+version: 2
+
+rules:
+  - id: "LP3"
+    path: "*SKILL.md"
+    message: "*no tool scope*"
+    reason: >-
+      Reviewed. The skill ships a standard-library script that reads and writes
+      local files under founder/ only (see SECURITY.md). It declares no
+      allowed-tools on purpose: in Claude Code, allowed-tools pre-approves tools
+      and is not a permission ceiling, so adding it would widen what runs without
+      a prompt. Leaving it out keeps every tool call behind the normal permission
+      prompt.
