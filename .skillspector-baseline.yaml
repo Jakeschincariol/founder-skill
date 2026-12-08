@@ -1,0 +1,27 @@
+# SkillSpector baseline (https://github.com/NVIDIA/SkillSpector).
+# Reviewed, narrowly scoped suppressions for findings that were checked by hand
+# and are not vulnerabilities. Reasons are in SECURITY.md. Apply with:
+#   skillspector scan . --no-llm --use-shipped-baseline
+# Each skill folder that needs one carries its own baseline for per-skill scans.
+version: 2
+
+rules:
+  - id: "AST3"
+    path: "*skills/founder-plan/compile.py"
+    reason: >-
+      Reviewed. compile.py loads the sibling file ../founder-cfo/unit_economics.py
+      with importlib.util.spec_from_file_location so the plan and the CFO use the
+      same maths. The path is a fixed constant inside the plugin, never user or
+      model input, so no arbitrary module can be loaded.
+  - id: "AST3"
+    path: "*tests/_load.py"
+    reason: >-
+      Reviewed. Test helper that loads each tool from its skill folder by a fixed
+      path (the folder names contain hyphens, so a plain import is not possible).
+      Tests only; not shipped as part of any skill's behaviour.
+  - id: "EA3"
+    path: "README.md"
+    reason: >-
+      Reviewed. False positive: README prose describing how the eleven skills
+      hand work to each other. It is documentation for people, not an
+      instruction that widens any skill's scope.
