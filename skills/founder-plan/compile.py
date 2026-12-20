@@ -45,6 +45,9 @@ SECTIONS = [  # (file in founder/, heading, which skill writes it)
 
 def _load_unit_economics():
     path = os.path.join(HERE, "..", "founder-cfo", "unit_economics.py")
+    if not os.path.isfile(path):  # founder-plan installed without founder-cfo
+        sys.stderr.write("founder-plan: skipping the numbers, founder-cfo is not installed next to it (%s not found).\n" % os.path.normpath(path))
+        return None
     spec = importlib.util.spec_from_file_location("founder_unit_economics", path)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
@@ -74,7 +77,8 @@ def verdict(d, min_buy_rate=0.25):
     raw = _read(os.path.join(d, "numbers.json"))
     if raw:
         ue = _load_unit_economics()
-        numbers = ue.analyse(json.loads(raw))
+        numbers = ue.analyse(json.loads(raw)) if ue else None
+    if numbers:
         u = numbers["unit"]
         c = numbers["contribution"]
         checks.append((c > 0, "Each %s earns $%.2f before fixed costs (%.0f%% contribution)." % (u, c, numbers["contribution_pct"] * 100)
