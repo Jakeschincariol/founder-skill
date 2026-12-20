@@ -120,7 +120,10 @@ def compile_plan(d, min_buy_rate=0.25):
     for ok, text in checks:
         L.append("- %s %s" % ("✓" if ok else "✗", text))
     if v == "Incomplete":
-        L.append("- No numbers yet. Run /founder-cfo, then compile again.")
+        if _read(os.path.join(d, "numbers.json")):
+            L.append("- Numbers found, but founder-cfo is not installed, so they could not be read. Install founder-cfo, then compile again.")
+        else:
+            L.append("- No numbers yet. Run /founder-cfo, then compile again.")
     L.append("")
     if numbers:
         be = numbers["breakeven_per_day"]
