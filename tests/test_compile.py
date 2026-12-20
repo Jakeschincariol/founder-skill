@@ -1,8 +1,11 @@
+import contextlib
+import io
 import json
 import os
 import shutil
 import tempfile
 import unittest
+from unittest import mock
 
 from _load import load, example
 
@@ -56,6 +59,16 @@ class Compile(unittest.TestCase):
         self.numbers(price=3.00)
         v, _ = plan.compile_plan(self.d)
         self.assertEqual(v, "Not yet")
+
+    def test_without_founder_cfo_the_plan_still_compiles(self):
+        self.numbers()
+        with tempfile.TemporaryDirectory() as empty, mock.patch.object(plan, "HERE", empty):  # no founder-cfo next to it
+            with contextlib.redirect_stderr(io.StringIO()) as err:
+                v, text = plan.compile_plan(self.d)
+        self.assertEqual(v, "Incomplete")
+        self.assertIn("founder-cfo is not installed, so they could not be read", text)
+        self.assertNotIn("No numbers yet", text)
+        self.assertIn("founder-cfo is not installed", err.getvalue())
 
 
 if __name__ == "__main__":
